@@ -162,6 +162,7 @@ class BaseScanner(ABC):
 
     name: str = ""
     required_tool: str | None = None  # CLI executable name; None if pure-Python
+    required_python: str | None = None  # optional importable module name, if any
 
     def __init__(self, timeout: int = DEFAULT_TIMEOUT) -> None:
         self.timeout = timeout
@@ -170,6 +171,14 @@ class BaseScanner(ABC):
         if self.required_tool is None:
             return True
         return tool_on_path(self.required_tool)
+
+    def python_dep_available(self) -> bool:
+        """True if this scanner's optional Python dependency is importable."""
+        if self.required_python is None:
+            return True
+        import importlib.util
+
+        return importlib.util.find_spec(self.required_python) is not None
 
     @abstractmethod
     def run(self, repo_path: Path, **kwargs: object) -> ScannerResult:

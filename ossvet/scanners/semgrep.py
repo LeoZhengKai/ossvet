@@ -1,4 +1,4 @@
-"""Semgrep wrapper. Runs `--config=auto` and `--config=p/supply-chain`."""
+"""Semgrep wrapper. Runs pinned rulesets (`p/default`, `p/supply-chain`)."""
 
 from __future__ import annotations
 
@@ -24,9 +24,15 @@ class SemgrepScanner(BaseScanner):
 
         start = self._now()
         all_findings: list[Finding] = []
-        configs = ["auto", "p/supply-chain"]
+        # Pinned rulesets. `auto` is intentionally avoided: it resolves rules
+        # over the network and therefore refuses to run under `--metrics=off`
+        # ("Cannot create auto config when metrics are off"). Pinned configs
+        # work offline-of-telemetry and are reproducible.
+        configs = ["p/default", "p/supply-chain"]
 
         merged: dict[str, Any] = {"results": []}
+        errors: list[str] = []
+        ran_any = False
         for cfg in configs:
             res = safe_run_subprocess(
                 [
@@ -40,25 +46,29 @@ class SemgrepScanner(BaseScanner):
                 ],
                 timeout=self.timeout,
             )
+            # No single config is fatal — we only fail if *every* config fails,
+            # so one broken ruleset can't suppress the whole scanner.
             if res.error:
-                # First config error fatal; second config error tolerated.
-                if cfg == "auto":
-                    return self._error(f"semgrep failed: {res.error}", duration=self._now() - start)
+                errors.append(f"{cfg}: {res.error}")
                 continue
             if res.returncode not in (0, 1):
-                if cfg == "auto":
-                    return self._error(
-                        f"semgrep exited {res.returncode}: {res.stderr.strip()[:200]}",
-                        duration=self._now() - start,
-                    )
+                errors.append(f"{cfg}: exited {res.returncode}: {res.stderr.strip()[:120]}")
                 continue
             try:
                 data = json.loads(res.stdout) if res.stdout.strip() else {}
             except json.JSONDecodeError:
+                errors.append(f"{cfg}: unparseable JSON output")
                 continue
+            ran_any = True
             results = data.get("results") if isinstance(data, dict) else None
             if isinstance(results, list):
                 merged["results"].extend(results)
+
+        if not ran_any:
+            return self._error(
+                f"semgrep failed: {'; '.join(errors)[:200]}",
+                duration=self._now() - start,
+            )
 
         raw_path = raw_dir / "semgrep.json"
         try:

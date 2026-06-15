@@ -249,5 +249,6 @@ INSTALL_HINTS: dict[str, str] = {
     "gitleaks":  "brew install gitleaks (or: see https://github.com/gitleaks/gitleaks)",
     "scorecard": "brew install ossf/scorecard/scorecard (or: see https://github.com/ossf/scorecard)",
     "modelscan": "pip install modelscan",
+    "rapidfuzz": "pip install rapidfuzz   (enables typosquat detection)",
     "git":       "Install git for your platform (https://git-scm.com).",
 }

@@ -111,6 +111,16 @@ def _render_markdown(scan: ScanResult) -> str:
     lines.append(f"**Risk Score:** {scan.risk_score} / 100")
     lines.append("")
 
+    failed = [r.scanner_name for r in scan.scanner_results if r.status == "error"]
+    if failed:
+        lines.append(
+            f"> ⚠ **Partial scan.** {len(failed)} scanner(s) failed to run "
+            f"({', '.join(failed)}). The verdict and score reflect only the "
+            "scanners that completed — absence of findings is not proof of safety. "
+            "See the Scanner Status table below for details."
+        )
+        lines.append("")
+
     lines.append("## Executive Summary")
     if scan.summary:
         for s in scan.summary:

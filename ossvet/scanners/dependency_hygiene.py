@@ -9,10 +9,17 @@ from functools import lru_cache
 from importlib.resources import files
 from pathlib import Path
 
-from rapidfuzz.distance import Levenshtein
-
 from ossvet.models import Finding, ScannerResult, Severity
 from ossvet.scanners.base import BaseScanner
+
+# rapidfuzz powers typosquat (edit-distance) detection. It is an optional
+# dependency: if it is missing we degrade gracefully — unpinned-dependency
+# checks still run, typosquat detection is disabled — instead of crashing the
+# whole CLI at import time. `doctor` reports it as missing.
+try:
+    from rapidfuzz.distance import Levenshtein as _Levenshtein
+except ImportError:  # pragma: no cover - exercised via doctor / degraded mode
+    _Levenshtein = None
 
 _PY_STDLIB_HINT: frozenset[str] = frozenset(
     {
@@ -45,6 +52,7 @@ _JS_IMPORT_RE = re.compile(r"""\bimport\s+['"]([^'"]+)['"]""")
 class DependencyHygieneScanner(BaseScanner):
     name = "dependency_hygiene"
     required_tool = None
+    required_python = "rapidfuzz"  # optional; only typosquat detection needs it
 
     def run(self, repo_path: Path, **kwargs: object) -> ScannerResult:
         start = self._now()
@@ -245,6 +253,8 @@ def _nearest(name: str, pool: frozenset[str]) -> str | None:
     Returns None if `name` is identical to a popular package, or if no popular
     package is within distance 2.
     """
+    if _Levenshtein is None:
+        return None  # rapidfuzz not installed → typosquat detection disabled
     if name in pool:
         return None
     if len(name) < 4:
@@ -253,7 +263,7 @@ def _nearest(name: str, pool: frozenset[str]) -> str | None:
     for candidate in pool:
         if abs(len(candidate) - len(name)) > 2:
             continue
-        d = Levenshtein.distance(name, candidate)
+        d = _Levenshtein.distance(name, candidate)
         if d == 0:
             return None
         if 1 <= d <= 2:

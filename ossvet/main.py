@@ -15,9 +15,14 @@ Exit codes:
 from __future__ import annotations
 
 import os
+import shutil
 import sys
+import tempfile
 import time
+import zipfile
+from collections.abc import Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
@@ -159,6 +164,18 @@ def _print_verdict_panel(scan: ScanResult) -> None:
             body_lines.append(f"  {i}. {s}")
     else:
         body_lines.append("  (none)")
+
+    failed = [r.scanner_name for r in scan.scanner_results if r.status == "error"]
+    if failed:
+        body_lines.append("")
+        body_lines.append(
+            f"[bold yellow]⚠ Partial scan:[/bold yellow] {len(failed)} scanner(s) failed "
+            f"({', '.join(failed)})."
+        )
+        body_lines.append(
+            "[yellow]  Verdict reflects only the scanners that completed — "
+            "absence of findings is not proof of safety.[/yellow]"
+        )
     console.print(Panel("\n".join(body_lines), title="OSS Vet Report", border_style=sev_style))
 
 
@@ -468,13 +485,136 @@ def scan(
         raise typer.Exit(code=1)
 
 
+def _safe_extract_zip(zip_path: Path, dest: Path) -> None:
+    """Extract a zip into `dest`, refusing absolute paths and `..` traversal.
+
+    The archive is untrusted, so we validate every member's resolved target
+    stays inside `dest` (zip-slip defence) before writing it.
+    """
+    dest_root = dest.resolve()
+    with zipfile.ZipFile(zip_path) as zf:
+        for member in zf.namelist():
+            target = (dest_root / member).resolve()
+            if not (target == dest_root or str(target).startswith(str(dest_root) + os.sep)):
+                raise CloneError(f"unsafe path in zip: {member!r}")
+        zf.extractall(dest_root)
+
+
+def _git_sha(path: Path) -> str:
+    """Return HEAD sha if `path` is a git checkout, else a 'local' marker."""
+    if not (path / ".git").exists():
+        return "local-no-vcs"
+    from ossvet.scanners.base import safe_run_subprocess
+
+    res = safe_run_subprocess(["git", "-C", str(path), "rev-parse", "HEAD"], timeout=10)
+    sha = res.stdout.strip()
+    return sha if res.returncode == 0 and sha else "local-no-vcs"
+
+
+@contextmanager
+def _prepare_local_source(source: Path, *, keep: bool) -> Iterator[Path]:
+    """Yield a directory to scan from a local dir or .zip path.
+
+    Zips are extracted to a temp dir (cleaned up unless `keep`); if the archive
+    has a single top-level folder (as GitHub's zip downloads do), that folder
+    is used as the repo root.
+    """
+    source = source.expanduser()
+    if source.is_dir():
+        yield source.resolve()
+        return
+    if source.is_file() and source.suffix.lower() == ".zip":
+        tmp_dir = Path(tempfile.mkdtemp(prefix="ossvet-local-"))
+        try:
+            extract_root = tmp_dir / "unzipped"
+            extract_root.mkdir()
+            _safe_extract_zip(source, extract_root)
+            entries = [p for p in extract_root.iterdir() if not p.name.startswith(".")]
+            root = entries[0] if len(entries) == 1 and entries[0].is_dir() else extract_root
+            yield root.resolve()
+        finally:
+            if not keep:
+                shutil.rmtree(tmp_dir, ignore_errors=True)
+        return
+    raise CloneError(f"{source} is neither a directory nor a .zip file")
+
+
+@app.command(name="scan-local")
+def scan_local(
+    source: Annotated[Path, typer.Argument(help="Local repo directory or .zip file to vet")],
+    deep: Annotated[bool, typer.Option("--deep", help="Also run external scanners (semgrep, grype, gitleaks…). Slower but more thorough.")] = False,
+    output_dir: Annotated[Path, typer.Option(help="Where to write reports")] = Path("reports"),
+    keep_clone: Annotated[bool, typer.Option(help="Retain the extracted temp dir after scan (zip only)")] = False,
+    timeout: Annotated[int, typer.Option(help="Per-scanner subprocess timeout (seconds)")] = DEFAULT_TIMEOUT,
+    skip: Annotated[list[str], typer.Option(help="Scanner names to skip (repeatable)")] = [],
+    only: Annotated[list[str], typer.Option(help="Run only these scanners (repeatable)")] = [],
+    fail_on: Annotated[str, typer.Option(help="Exit non-zero if verdict >= this: low/review/block/never")] = "block",
+) -> None:
+    """Vet an already-downloaded repo on disk (a directory or a .zip).
+
+    Network-dependent scanners (GitHub provenance, OpenSSF scorecard) are
+    skipped automatically — everything that reads the code itself still runs.
+    Use this when you've downloaded a release zip or have a local checkout.
+    """
+    _refuse_root()
+
+    if fail_on not in _FAIL_ON_TO_VERDICT:
+        console.print(f"[red]--fail-on={fail_on!r} is invalid. Choose: low / review / block / never[/red]")
+        raise typer.Exit(code=3)
+
+    mode_label = "[bold]deep[/bold] (all scanners)" if deep else "[bold]fast[/bold] (pure-Python)"
+    console.print(f"\n[bold cyan]ossvet[/bold cyan] {__version__}  •  mode: {mode_label}  •  [dim]local source[/dim]\n")
+
+    try:
+        with _prepare_local_source(source, keep=keep_clone) as repo_path:
+            commit_sha = _git_sha(repo_path)
+            console.print(f"[green]✓[/green] Scanning [bold]{repo_path}[/bold] @ [bold]{commit_sha[:12]}[/bold]\n")
+            scan_result = _scan_path(
+                repo_path,
+                repo_url=f"local://{repo_path}",
+                commit_sha=commit_sha,
+                output_dir=output_dir,
+                timeout=timeout,
+                skip=skip,
+                only=only,
+                deep=deep,
+                use_api=False,  # no GitHub URL → provenance + scorecard skip cleanly
+                repo_meta=None,
+                live=True,
+            )
+    except CloneError as exc:
+        console.print(f"[red]Cannot scan source:[/red] {exc}")
+        raise typer.Exit(code=2) from exc
+    except Exception as exc:  # noqa: BLE001
+        console.print(f"[red]Internal error:[/red] {exc!r}")
+        raise typer.Exit(code=3) from exc
+
+    console.print()
+    _print_verdict_panel(scan_result)
+
+    console.print(f"\n[dim]Reports →[/dim] [bold]{output_dir.resolve()}[/bold]")
+    for fname in ("report.md", "report.json", "SKILL.md"):
+        console.print(f"  [dim]•[/dim] {output_dir / fname}")
+
+    console.print(
+        "\n[dim]Note: provenance + scorecard are skipped for local scans "
+        "(no GitHub URL). Use [bold]ossvet scan <url>[/bold] for those signals.[/dim]"
+    )
+
+    if _fail_threshold_met(_to_verdict(scan_result.verdict), fail_on):
+        raise typer.Exit(code=1)
+
+
 @app.command()
 def doctor(
     fix: Annotated[bool, typer.Option("--fix", help="Auto-install missing tools (macOS/Homebrew + pip)")] = False,
 ) -> None:
     """Show which underlying scanners are installed. Use --fix to install missing ones."""
     scanners = get_scanners()
-    missing = [s for s in scanners if s.required_tool and not s.is_available()]
+    missing = [
+        s for s in scanners
+        if (s.required_tool and not s.is_available()) or not s.python_dep_available()
+    ]
 
     table = Table(title="ossvet scanner status", box=None, padding=(0, 1))
     table.add_column("", width=2)
@@ -484,13 +624,26 @@ def doctor(
     table.add_column("Install command")
 
     for s in scanners:
-        tool = s.required_tool or "(pure-Python)"
-        avail = s.is_available()
+        tool_ok = s.is_available()
+        py_ok = s.python_dep_available()
+        avail = tool_ok and py_ok
+        if s.required_tool:
+            tool = s.required_tool
+        elif s.required_python:
+            tool = f"py:{s.required_python}"
+        else:
+            tool = "(pure-Python)"
         icon = "[green]✓[/green]" if avail else "[red]✗[/red]"
         hint = ""
-        if s.required_tool and not avail:
+        if s.required_tool and not tool_ok:
             hint = INSTALL_HINTS.get(s.required_tool, "see project docs")
-        status_str = "[green]ok[/green]" if avail else "[red]missing[/red]"
+        elif s.required_python and not py_ok:
+            # Optional Python dep — scanner still runs in degraded mode.
+            hint = INSTALL_HINTS.get(s.required_python, f"pip install {s.required_python}")
+        if not avail and not s.required_tool and s.required_python:
+            status_str = "[yellow]degraded[/yellow]"
+        else:
+            status_str = "[green]ok[/green]" if avail else "[red]missing[/red]"
         table.add_row(icon, s.name, tool, status_str, hint)
 
     console.print(table)
@@ -529,7 +682,8 @@ def _auto_install(missing: list[BaseScanner]) -> None:
     has_brew = shutil.which("brew") is not None
 
     for s in missing:
-        tool = s.required_tool or ""
+        # A scanner may be missing its CLI tool, or only its optional Python dep.
+        tool = s.required_tool or (s.required_python if not s.python_dep_available() else "") or ""
         console.print(f"\n[cyan]Installing {tool}…[/cyan]")
         cmd: list[str] | None = None
         if tool in brew_tools:
@@ -539,6 +693,8 @@ def _auto_install(missing: list[BaseScanner]) -> None:
             cmd = brew_tools[tool]
         elif tool in pip_tools:
             cmd = pip_tools[tool]
+        elif s.required_python and tool == s.required_python:
+            cmd = [sys.executable, "-m", "pip", "install", s.required_python]
         else:
             console.print(f"  [yellow]No auto-install recipe for {tool}. Install manually.[/yellow]")
             continue

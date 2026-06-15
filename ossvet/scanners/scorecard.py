@@ -37,6 +37,11 @@ class ScorecardScanner(BaseScanner):
         start = self._now()
         # scorecard reads GITHUB_AUTH_TOKEN; pass through environment.
         env = os.environ.copy()
+        has_token = bool(env.get("GITHUB_AUTH_TOKEN") or env.get("GITHUB_TOKEN"))
+        # Scorecard runs ~18 checks, each hitting the GitHub API, and is heavily
+        # throttled without a token — 60s is routinely too short. Give it a
+        # realistic floor while still honouring a larger user --timeout.
+        effective_timeout = max(self.timeout, 180)
         res = safe_run_subprocess(
             [
                 "scorecard",
@@ -44,11 +49,16 @@ class ScorecardScanner(BaseScanner):
                 "--format", "json",
                 "--show-details=false",
             ],
-            timeout=self.timeout,
+            timeout=effective_timeout,
             env=env,
         )
         if res.error:
-            return self._error(f"scorecard failed: {res.error}", duration=self._now() - start)
+            hint = ""
+            if res.timed_out and not has_token:
+                hint = " (set GITHUB_AUTH_TOKEN to avoid API rate-limiting and speed this up)"
+            return self._error(
+                f"scorecard failed: {res.error}{hint}", duration=self._now() - start
+            )
         if res.returncode != 0 or not res.stdout.strip():
             return self._error(
                 f"scorecard exited {res.returncode}: {res.stderr.strip()[:200]}",

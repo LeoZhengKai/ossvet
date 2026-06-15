@@ -68,7 +68,14 @@ ossvet scan https://github.com/some-org/some-package
 
 # 3. Vet a repo with all scanners (deep mode, ~60–120s)
 ossvet scan https://github.com/some-org/some-package --deep
+
+# 4. Vet something already on disk (a directory or a downloaded .zip)
+ossvet scan-local ./some-package        # or: ossvet scan-local some-package.zip
 ```
+
+> `scan-local` runs every code-reading scanner against a local source without
+> cloning. Network-only scanners (provenance, scorecard) are skipped
+> automatically since there's no GitHub URL.
 
 ---
 
@@ -96,7 +103,7 @@ Also runs professional-grade tools:
 
 | Scanner | What it catches |
 |---------|-----------------|
-| `semgrep` | Static analysis (auto + supply-chain rulesets) |
+| `semgrep` | Static analysis (pinned `p/default` + `p/supply-chain` rulesets) |
 | `syft` + `grype` | CVE audit of all declared dependencies |
 | `gitleaks` | Secrets and credentials committed to git history |
 | `scorecard` | OpenSSF supply-chain health checks |
@@ -222,6 +229,21 @@ pytest                          # run tests
 ruff check ossvet/              # lint
 mypy ossvet/                    # type check
 ```
+
+## Learn to spot malicious code
+
+New to supply-chain attacks? [docs/threat-guide/](docs/threat-guide/) is a
+hands-on field guide to **how attackers hide malicious code in repos, and how to
+recognize it** — install hooks, typosquats, pipe-to-shell, reverse shells,
+Unicode Trojan Source, time bombs, and sketchy dependency sources. Each
+technique links to a defanged, inert example you can scan yourself:
+
+```bash
+ossvet scan-local docs/threat-guide/examples --deep   # → BLOCK, every category fires
+```
+
+Read a section, predict which scanner catches it, then check yourself against
+`reports/report.md`.
 
 ## Roadmap
 

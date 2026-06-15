@@ -6,7 +6,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class Severity(str, Enum):
@@ -65,7 +65,9 @@ class ScannerResult(BaseModel):
 class ScanResult(BaseModel):
     model_config = ConfigDict(use_enum_values=True)
 
-    repo_url: HttpUrl
+    # GitHub URL for remote scans, or a `local://<path>` identifier for
+    # scans of an already-downloaded directory/zip. Validated upstream.
+    repo_url: str
     commit_sha: str
     timestamp: datetime
     duration_seconds: float

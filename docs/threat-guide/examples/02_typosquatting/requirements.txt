@@ -1,0 +1,5 @@
+# DEFANGED EXAMPLE — typosquatted + sketchy dependencies.
+
+requestes==2.1.0          # RED FLAG: typosquat of `requests`
+python-dateutils          # RED FLAG: typosquat of `python-dateutil` (extra 's')
+urllib4                   # RED FLAG: there is no urllib4; lookalike of urllib3
