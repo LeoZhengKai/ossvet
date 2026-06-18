@@ -5,7 +5,8 @@
 
 > Vet any public GitHub repo before you clone it, install it, or run it.
 
-`ossvet` is a local CLI tool that answers one question: **"Is it safe to use this?"**
+`ossvet` is a local CLI tool that helps you **triage whether a repo is worth
+trusting** before you clone, install, or run it.
 
 It shallow-clones the repo into a throw-away temp directory, runs a fleet of
 static scanners in parallel, and gives you a single verdict:
@@ -35,6 +36,16 @@ It writes three report files you can read or commit:
 | `reports/SKILL.md` | Security passport — pin commit hash, checklist to commit alongside the dep |
 
 **It never executes a single line of the scanned repo's code.**
+
+> ⚠️ **A clean verdict means "no known-bad signals were found" — not "this is
+> safe."** ossvet is a fast triage filter, not a guarantee. A `LOW RISK` result
+> still warrants a normal code review, and a determined attacker can evade static
+> analysis. Use it to catch the loud, common attacks cheaply — then sandbox
+> anything you're unsure about.
+
+> **Project status:** personal / learning project, **alpha**, provided as-is.
+> Issues and PRs are welcome but not actively monitored. Not affiliated with any
+> of the third-party scanners it wraps.
 
 ---
 
