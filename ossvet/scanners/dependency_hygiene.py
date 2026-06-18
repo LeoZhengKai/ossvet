@@ -8,6 +8,7 @@ import re
 from functools import lru_cache
 from importlib.resources import files
 from pathlib import Path
+from types import ModuleType
 
 from ossvet.models import Finding, ScannerResult, Severity
 from ossvet.scanners.base import BaseScanner
@@ -16,6 +17,7 @@ from ossvet.scanners.base import BaseScanner
 # dependency: if it is missing we degrade gracefully — unpinned-dependency
 # checks still run, typosquat detection is disabled — instead of crashing the
 # whole CLI at import time. `doctor` reports it as missing.
+_Levenshtein: ModuleType | None
 try:
     from rapidfuzz.distance import Levenshtein as _Levenshtein
 except ImportError:  # pragma: no cover - exercised via doctor / degraded mode

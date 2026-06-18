@@ -231,7 +231,7 @@ class RiskyFilesScanner(BaseScanner):
             elif isinstance(on, list):
                 on_keys.update(x for x in on if isinstance(x, str))
             elif isinstance(on, dict):
-                on_keys.update(on.keys())  # type: ignore[arg-type]
+                on_keys.update(on.keys())
             if "pull_request_target" in on_keys:
                 out.append(
                     Finding(

@@ -336,7 +336,7 @@ def _scan_path(
     score, verdict = compute_risk(all_findings)
 
     scan = ScanResult(
-        repo_url=repo_url,  # type: ignore[arg-type]
+        repo_url=repo_url,
         commit_sha=commit_sha,
         timestamp=datetime.now(timezone.utc),
         duration_seconds=duration,

@@ -1,5 +1,8 @@
 # ossvet
 
+[![CI](https://github.com/LeoZhengKai/ossvet/actions/workflows/ci.yml/badge.svg)](https://github.com/LeoZhengKai/ossvet/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 > Vet any public GitHub repo before you clone it, install it, or run it.
 
 `ossvet` is a local CLI tool that answers one question: **"Is it safe to use this?"**
@@ -41,13 +44,13 @@ It writes three report files you can read or commit:
 
 ```bash
 # Option A — pipx (recommended: isolated, no dep conflicts)
-pipx install git+https://github.com/ossvet/ossvet
+pipx install git+https://github.com/LeoZhengKai/ossvet
 
 # Option B — pip into your active environment
-pip install git+https://github.com/ossvet/ossvet
+pip install git+https://github.com/LeoZhengKai/ossvet
 
 # Option C — dev install from source
-git clone https://github.com/ossvet/ossvet
+git clone https://github.com/LeoZhengKai/ossvet
 cd ossvet
 pip install -e .
 ```
@@ -221,7 +224,7 @@ ossvet scan <github_url> [OPTIONS]
 ## Development
 
 ```bash
-git clone https://github.com/ossvet/ossvet
+git clone https://github.com/LeoZhengKai/ossvet
 cd ossvet
 pip install -e ".[dev]"
 

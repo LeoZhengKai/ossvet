@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install ossvet (dev)
+        run: pip install -e ".[dev]"
+
+      - name: Test (pytest)
+        run: pytest
+
+      # Pre-existing lint/type debt is tracked but not yet a merge gate.
+      # Remove continue-on-error once ossvet/ is clean.
+      - name: Lint (ruff)
+        run: ruff check ossvet/
+        continue-on-error: true
+
+      - name: Type check (mypy)
+        run: mypy ossvet/
+        continue-on-error: true
