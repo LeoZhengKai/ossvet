@@ -25,12 +25,10 @@ jobs:
       - name: Test (pytest)
         run: pytest
 
-      # Pre-existing lint/type debt is tracked but not yet a merge gate.
-      # Remove continue-on-error once ossvet/ is clean.
-      - name: Lint (ruff)
-        run: ruff check ossvet/
-        continue-on-error: true
-
       - name: Type check (mypy)
         run: mypy ossvet/
+
+      # ruff has pre-existing lint debt; informational until ossvet/ is clean.
+      - name: Lint (ruff)
+        run: ruff check ossvet/
         continue-on-error: true

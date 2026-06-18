@@ -36,6 +36,19 @@ def strip_ansi(text: str) -> str:
     return _ANSI_RE.sub("", text)
 
 
+def _coerce_output(value: object) -> str:
+    """Normalise subprocess output (str/bytes/None) to ANSI-stripped str.
+
+    TimeoutExpired.stdout/stderr are typed bytes|None in typeshed even when the
+    process ran with text=True, so we accept `object` and handle each case.
+    """
+    if isinstance(value, str):
+        return strip_ansi(value)
+    if isinstance(value, bytes):
+        return strip_ansi(value.decode("utf-8", "replace"))
+    return ""
+
+
 @dataclass
 class SubprocessResult:
     returncode: int
@@ -69,8 +82,8 @@ def safe_run_subprocess(
     except subprocess.TimeoutExpired as exc:
         return SubprocessResult(
             returncode=-1,
-            stdout=strip_ansi(exc.stdout or "") if isinstance(exc.stdout, str) else "",
-            stderr=strip_ansi(exc.stderr or "") if isinstance(exc.stderr, str) else "",
+            stdout=_coerce_output(exc.stdout),
+            stderr=_coerce_output(exc.stderr),
             error=f"timed out after {timeout}s",
             timed_out=True,
         )
