@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 from pathlib import Path
 from typing import Any
@@ -71,10 +72,8 @@ class SemgrepScanner(BaseScanner):
             )
 
         raw_path = raw_dir / "semgrep.json"
-        try:
+        with contextlib.suppress(OSError):
             raw_path.write_text(json.dumps(merged, indent=2), encoding="utf-8")
-        except OSError:
-            pass
 
         for r in merged["results"]:
             if not isinstance(r, dict):
@@ -86,10 +85,8 @@ class SemgrepScanner(BaseScanner):
             category = "semgrep_error" if sev_raw == "ERROR" else "semgrep_warning"
             severity = Severity.HIGH if sev_raw == "ERROR" else Severity.MEDIUM
             file_path = r.get("path") or "<unknown>"
-            try:
+            with contextlib.suppress(ValueError):
                 file_path = str(Path(file_path).relative_to(repo_path))
-            except ValueError:
-                pass
             line = (r.get("start") or {}).get("line") if isinstance(r.get("start"), dict) else None
             all_findings.append(
                 Finding(

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import getpass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from ossvet.github_api import RepoMeta
@@ -244,10 +244,10 @@ def _render_skill(scan: ScanResult, meta: RepoMeta | None) -> str:
 
     try:
         user = getpass.getuser()
-    except Exception:  # noqa: BLE001
+    except Exception:
         user = "unknown"
 
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     license_line = meta.license_name if meta and meta.license_name else "_unknown_"
     last_active = meta.pushed_at if meta and meta.pushed_at else "_unknown_"
     owner_line = meta.owner_login if meta and meta.owner_login else "_unknown_"

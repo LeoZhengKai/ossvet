@@ -28,7 +28,5 @@ jobs:
       - name: Type check (mypy)
         run: mypy ossvet/
 
-      # ruff has pre-existing lint debt; informational until ossvet/ is clean.
       - name: Lint (ruff)
         run: ruff check ossvet/
-        continue-on-error: true

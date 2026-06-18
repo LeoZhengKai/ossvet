@@ -69,7 +69,7 @@ def safe_run_subprocess(
         return SubprocessResult(-1, "", "", "empty args", False)
 
     try:
-        proc = subprocess.run(  # noqa: S603 - shell=False, list args
+        proc = subprocess.run(
             args,
             shell=False,
             cwd=cwd,
@@ -91,7 +91,7 @@ def safe_run_subprocess(
         return SubprocessResult(-1, "", "", f"executable not found: {exc.filename}", False)
     except OSError as exc:
         return SubprocessResult(-1, "", "", f"OSError: {exc}", False)
-    except Exception as exc:  # noqa: BLE001 - we promise never to raise
+    except Exception as exc:
         return SubprocessResult(-1, "", "", f"unexpected error: {exc!r}", False)
 
     return SubprocessResult(
@@ -115,9 +115,7 @@ def _is_text_file(path: Path) -> bool:
     if path.name in TEXT_FILENAMES:
         return True
     suffix = path.suffix.lower()
-    if suffix in TEXT_EXTENSIONS:
-        return True
-    return False
+    return suffix in TEXT_EXTENSIONS
 
 
 def _looks_binary(path: Path) -> bool:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 from pathlib import Path
 
@@ -42,10 +43,8 @@ class ModelScanScanner(BaseScanner):
             return self._error(f"modelscan failed: {res.error}", duration=self._now() - start)
         if not out_path.exists():
             # Some modelscan versions print JSON to stdout instead.
-            try:
+            with contextlib.suppress(OSError):
                 out_path.write_text(res.stdout, encoding="utf-8")
-            except OSError:
-                pass
         try:
             data = json.loads(out_path.read_text(encoding="utf-8") or "{}")
         except (OSError, json.JSONDecodeError):

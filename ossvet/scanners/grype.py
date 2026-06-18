@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 from pathlib import Path
 
@@ -33,10 +34,8 @@ class GrypeScanner(BaseScanner):
             return self._error(f"grype failed: {res.error}", duration=self._now() - start)
 
         out_path = raw_dir / "grype.json"
-        try:
+        with contextlib.suppress(OSError):
             out_path.write_text(res.stdout, encoding="utf-8")
-        except OSError:
-            pass
 
         try:
             data = json.loads(res.stdout) if res.stdout.strip() else {}

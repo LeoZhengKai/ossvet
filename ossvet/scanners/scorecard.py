@@ -7,6 +7,7 @@ via kwargs.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 from pathlib import Path
@@ -66,10 +67,8 @@ class ScorecardScanner(BaseScanner):
             )
 
         out_path = raw_dir / "scorecard.json"
-        try:
+        with contextlib.suppress(OSError):
             out_path.write_text(res.stdout, encoding="utf-8")
-        except OSError:
-            pass
 
         try:
             data = json.loads(res.stdout)

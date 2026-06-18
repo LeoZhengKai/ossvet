@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from ossvet.github_api import RepoMeta
@@ -26,7 +26,7 @@ def _days_since(ts: str | None, now: datetime | None = None) -> int | None:
     dt = _parse_iso(ts)
     if dt is None:
         return None
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     return (now - dt).days
 
 
@@ -46,7 +46,7 @@ class ProvenanceScanner(BaseScanner):
         findings: list[Finding] = []
         try:
             self._check(meta, findings)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return self._error(f"provenance scanner failed: {exc!r}", duration=self._now() - start)
         return self._ok(findings, duration=self._now() - start)
 

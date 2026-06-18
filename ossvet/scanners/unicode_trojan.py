@@ -38,7 +38,7 @@ class UnicodeTrojanScanner(BaseScanner):
                     continue
                 rel = str(path.relative_to(repo_path))
                 self._scan_text(content, rel, findings)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return self._error(f"unicode_trojan scanner failed: {exc!r}", duration=self._now() - start)
         return self._ok(findings, duration=self._now() - start)
 

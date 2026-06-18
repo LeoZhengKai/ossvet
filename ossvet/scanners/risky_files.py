@@ -43,7 +43,7 @@ class RiskyFilesScanner(BaseScanner):
             self._inspect_compose(repo_path, findings)
             self._inspect_workflows(repo_path, findings)
             self._inspect_makefile(repo_path, findings)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return self._error(f"risky_files scanner failed: {exc!r}", duration=self._now() - start)
         return self._ok(findings, duration=self._now() - start)
 
@@ -129,10 +129,12 @@ class RiskyFilesScanner(BaseScanner):
                 if not isinstance(data, dict):
                     continue
 
-                def visit(node: Any) -> None:
+                # cfg_name/path bound as defaults so the closure captures this
+                # iteration's values, not the final loop values (B023).
+                def visit(node: Any, cfg_name: str = cfg_name, path: Path = path) -> None:
                     if isinstance(node, dict):
                         for k, v in node.items():
-                            if k in _VSCODE_EXEC_KEYS and (isinstance(v, str) or isinstance(v, list)):
+                            if k in _VSCODE_EXEC_KEYS and isinstance(v, (str, list)):
                                 out.append(
                                     Finding(
                                         scanner=self.name,

@@ -55,7 +55,7 @@ class PatternsScanner(BaseScanner):
                                 rule_id=name,
                             )
                         )
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return self._error(f"patterns scanner failed: {exc!r}", duration=self._now() - start)
 
         return self._ok(findings, duration=self._now() - start)

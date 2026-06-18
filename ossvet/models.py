@@ -9,7 +9,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class Severity(str, Enum):
+class Severity(str, Enum):  # noqa: UP042 - str-mixin enum kept for stable str()/pydantic behavior
     INFO = "info"
     LOW = "low"
     MEDIUM = "medium"
@@ -30,7 +30,7 @@ def severity_rank(s: Severity) -> int:
     return _SEVERITY_RANK[s]
 
 
-class Verdict(str, Enum):
+class Verdict(str, Enum):  # noqa: UP042 - str-mixin enum kept for stable str()/pydantic behavior
     LOW_RISK = "LOW RISK"
     REVIEW = "REVIEW REQUIRED"
     BLOCK = "BLOCK / DO NOT RUN LOCALLY"

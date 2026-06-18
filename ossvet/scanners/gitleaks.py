@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 from pathlib import Path
 
@@ -53,10 +54,8 @@ class GitleaksScanner(BaseScanner):
                     continue
                 rule = item.get("RuleID") or item.get("Rule") or "secret"
                 file_rel = item.get("File") or "<unknown>"
-                try:
+                with contextlib.suppress(ValueError):
                     file_rel = str(Path(file_rel).relative_to(repo_path))
-                except ValueError:
-                    pass
                 # Gitleaks doesn't have a 'verified' bit by default, but some
                 # rules (e.g. AWS, Slack) have entropy + format; treat any
                 # non-generic rule as 'verified'.

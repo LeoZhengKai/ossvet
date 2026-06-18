@@ -23,7 +23,7 @@ import zipfile
 from collections.abc import Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -32,15 +32,13 @@ import typer
 from rich.console import Console
 from rich.live import Live
 from rich.panel import Panel
-from rich.spinner import Spinner
 from rich.table import Table
-from rich.text import Text
 
 from ossvet import __version__
 from ossvet.clone import CloneError, clone_repo
 from ossvet.config import DEFAULT_TIMEOUT, INSTALL_HINTS
 from ossvet.github_api import GitHubError, RepoMeta, get_repo_meta, validate_repo_url
-from ossvet.models import Finding, ScanResult, ScannerResult, Severity, Verdict
+from ossvet.models import Finding, ScannerResult, ScanResult, Severity, Verdict
 from ossvet.reporting import ensure_dirs, write_json, write_markdown, write_skill_md
 from ossvet.scanners.base import BaseScanner
 from ossvet.scoring import annotate_findings, compute_risk
@@ -186,7 +184,7 @@ def _print_verdict_panel(scan: ScanResult) -> None:
 _STATUS_ICONS = {
     "running": "[cyan]⟳[/cyan]",
     "ok":      "[green]✓[/green]",
-    "skipped": "[dim]–[/dim]",
+    "skipped": "[dim]–[/dim]",  # noqa: RUF001 - en dash is an intentional glyph
     "error":   "[red]✗[/red]",
     "pending": "[dim]·[/dim]",
 }
@@ -240,7 +238,7 @@ def _run_scanners_live(
         }
         try:
             result = scanner.run(repo_path, **kwargs)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             result = ScannerResult(
                 scanner_name=scanner.name or scanner.__class__.__name__,
                 status="error",
@@ -338,7 +336,7 @@ def _scan_path(
     scan = ScanResult(
         repo_url=repo_url,
         commit_sha=commit_sha,
-        timestamp=datetime.now(timezone.utc),
+        timestamp=datetime.now(UTC),
         duration_seconds=duration,
         scanner_results=scanner_results,
         all_findings=all_findings,
@@ -373,7 +371,7 @@ def _run_scanners_silent(
         }
         try:
             return scanner.run(repo_path, **kwargs)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return ScannerResult(
                 scanner_name=scanner.name or scanner.__class__.__name__,
                 status="error",
@@ -401,8 +399,8 @@ def scan(
     output_dir: Annotated[Path, typer.Option(help="Where to write reports")] = Path("reports"),
     keep_clone: Annotated[bool, typer.Option(help="Retain the temp clone after scan")] = False,
     timeout: Annotated[int, typer.Option(help="Per-scanner subprocess timeout (seconds)")] = DEFAULT_TIMEOUT,
-    skip: Annotated[list[str], typer.Option(help="Scanner names to skip (repeatable)")] = [],
-    only: Annotated[list[str], typer.Option(help="Run only these scanners (repeatable)")] = [],
+    skip: Annotated[list[str], typer.Option(help="Scanner names to skip (repeatable)")] = [],  # noqa: B006 - Typer option default
+    only: Annotated[list[str], typer.Option(help="Run only these scanners (repeatable)")] = [],  # noqa: B006 - Typer option default
     fail_on: Annotated[str, typer.Option(help="Exit non-zero if verdict >= this: low/review/block/never")] = "block",
     no_api: Annotated[bool, typer.Option(help="Skip GitHub API calls (provenance + scorecard)")] = False,
 ) -> None:
@@ -461,7 +459,7 @@ def scan(
             repo_meta=repo_meta,
             live=True,
         )
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         console.print(f"[red]Internal error:[/red] {exc!r}")
         clone_ctx.__exit__(None, None, None)
         raise typer.Exit(code=3) from exc
@@ -546,8 +544,8 @@ def scan_local(
     output_dir: Annotated[Path, typer.Option(help="Where to write reports")] = Path("reports"),
     keep_clone: Annotated[bool, typer.Option(help="Retain the extracted temp dir after scan (zip only)")] = False,
     timeout: Annotated[int, typer.Option(help="Per-scanner subprocess timeout (seconds)")] = DEFAULT_TIMEOUT,
-    skip: Annotated[list[str], typer.Option(help="Scanner names to skip (repeatable)")] = [],
-    only: Annotated[list[str], typer.Option(help="Run only these scanners (repeatable)")] = [],
+    skip: Annotated[list[str], typer.Option(help="Scanner names to skip (repeatable)")] = [],  # noqa: B006 - Typer option default
+    only: Annotated[list[str], typer.Option(help="Run only these scanners (repeatable)")] = [],  # noqa: B006 - Typer option default
     fail_on: Annotated[str, typer.Option(help="Exit non-zero if verdict >= this: low/review/block/never")] = "block",
 ) -> None:
     """Vet an already-downloaded repo on disk (a directory or a .zip).
@@ -585,7 +583,7 @@ def scan_local(
     except CloneError as exc:
         console.print(f"[red]Cannot scan source:[/red] {exc}")
         raise typer.Exit(code=2) from exc
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         console.print(f"[red]Internal error:[/red] {exc!r}")
         raise typer.Exit(code=3) from exc
 
@@ -699,7 +697,7 @@ def _auto_install(missing: list[BaseScanner]) -> None:
             console.print(f"  [yellow]No auto-install recipe for {tool}. Install manually.[/yellow]")
             continue
 
-        result = subprocess.run(cmd, shell=False, capture_output=False)  # noqa: S603
+        result = subprocess.run(cmd, shell=False, capture_output=False)
         if result.returncode == 0:
             console.print(f"  [green]✓ {tool} installed.[/green]")
         else:

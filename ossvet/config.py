@@ -154,9 +154,10 @@ ZERO_WIDTH_CHARS: frozenset[str] = frozenset(
     {"​", "‌", "‍", "⁠", "﻿"}     # ZWSP, ZWNJ, ZWJ, WJ, BOM
 )
 
-# Cyrillic letters that look like Latin a/e/o/p/c/x.
+# Cyrillic letters that look like Latin a/e/o/p/c/x. The "ambiguous" Cyrillic
+# codepoints here are intentional — they are exactly what this set detects.
 HOMOGLYPH_CYRILLIC: frozenset[str] = frozenset(
-    {"а", "е", "о", "р", "с", "х"}
+    {"а", "е", "о", "р", "с", "х"}  # noqa: RUF001
 )
 
 

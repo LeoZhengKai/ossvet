@@ -64,7 +64,7 @@ class DependencyHygieneScanner(BaseScanner):
             self._check_typosquat_js(repo_path, findings)
             self._check_unpinned_python(repo_path, findings)
             self._check_unpinned_npm(repo_path, findings)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             return self._error(f"dependency_hygiene scanner failed: {exc!r}", duration=self._now() - start)
         return self._ok(findings, duration=self._now() - start)
 
@@ -268,7 +268,6 @@ def _nearest(name: str, pool: frozenset[str]) -> str | None:
         d = _Levenshtein.distance(name, candidate)
         if d == 0:
             return None
-        if 1 <= d <= 2:
-            if best is None or d < best[0]:
-                best = (d, candidate)
+        if 1 <= d <= 2 and (best is None or d < best[0]):
+            best = (d, candidate)
     return best[1] if best else None
